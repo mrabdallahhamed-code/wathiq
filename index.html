@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="description" content="منصة وثيق لإدارة مكاتب المحاماة: القضايا والجلسات والموكلون والمالية في مكان واحد. نسخة عرض تجريبية.">
+<meta name="description" content="وثيق من إتقان: منصة تنظّم مكتب المحاماة، وتحميه، وتجلب له العملاء. نسخة عرض تجريبية.">
 <style>:root{color-scheme:light;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}body{margin:0;font-size:14px}img{max-width:100%}[hidden]{display:none!important}</style>
 <title>منصة وثيق لإدارة مكاتب المحاماة</title>
 <meta name="claude:viewport-fit-sides" content="cover">
@@ -205,7 +205,7 @@ team:'<circle cx="12" cy="7" r="3.5"/><path d="M5 21a7 7 0 0 1 14 0"/>',
 library:'<path d="M4 4h5v16H4zM10 4h5v16h-5zM16 5l4 1-3 14-4-1z"/>',
 settings:'<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-2.9 1.2V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-2.9-1.2l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0-1.2-2.9H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.2-2.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 2.9-1.2V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 2.9 1.2l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0 1.2 2.9H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>'};
 IC.intake='<path d="M4 4h16v6H4zM4 14h7v6H4zM15 14l2 2 4-4"/>';
-const NAV=[['home','الرئيسية'],['intake','الاستقبال والفحص'],['cases','القضايا'],['calendar','التقويم والجلسات'],['clients','الموكلون'],['tasks','المهام'],['finance','المالية'],['team','الفريق'],['ai','المساعد الذكي'],['library','المكتبة القانونية'],['settings','الإعدادات']];
+const NAV=[['home','الرئيسية'],['inbound','قضايا واردة'],['intake','الاستقبال والفحص'],['cases','القضايا'],['calendar','التقويم والجلسات'],['clients','الموكلون'],['tasks','المهام'],['finance','المالية'],['team','الفريق'],['ai','المساعد الذكي'],['library','المكتبة القانونية'],['profile','صفحتي العامة'],['plans','الباقات'],['settings','الإعدادات']];
 const svg=k=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${IC[k]}</svg>`;
 
 const TEAM=[
@@ -477,6 +477,55 @@ function site(){$('#layer').innerHTML=`<div class="modal" style="place-items:sta
 <form id="sf" style="background:none;padding:0;width:auto;max-height:none;overflow:visible;display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;align-items:end"><b style="grid-column:1/-1;font-size:16px">اطلب استشارة</b><input class="f" id="s1" required placeholder="الاسم"><input class="f" id="s2" dir="ltr" placeholder="05XXXXXXXX" required><input class="f" id="s3" required placeholder="موضوع الاستشارة باختصار" style="grid-column:1/-1"><button class="btn pri">أرسل الطلب</button></form></div></div></div>`;
  $('#sf').onsubmit=e=>{e.preventDefault();VISITS.unshift({id:VISITS.length+1,n:$('#s1').value,ph:$('#s2').value,t:'2026-11-01 11:00',sub:$('#s3').value+' (من موقع المكتب)',kind:'قضية جديدة',st:'بانتظار الفحص',by:4});closeL();if(location.hash==='#intake')render();else location.hash='intake';toast('وصل الطلب إلى قسم الاستقبال من موقع المكتب')}}
 const _set=V.settings;V.settings=()=>_set()+sitePanel();
+
+/* ---------- Itqan ecosystem ---------- */
+IC.inbound='<path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.5 5h13L22 12v6a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-6z"/>';
+IC.profile='<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2.5"/><path d="M5.5 17a3.5 3.5 0 0 1 7 0M15 9h3M15 13h3"/>';
+IC.plans='<path d="M20 12V7H4v5M2 12h20v8H2zM12 7v13M12 7S10 3 7.5 3a2 2 0 0 0 0 4M12 7s2-4 4.5-4a2 2 0 0 1 0 4"/>';
+const SRC={'استرداد':'p-warn','مبتدأ':'p-info','حوكم':'p-acc','دليل المحامين':'p-ok'};
+let INBOUND=[
+ {id:1,src:'استرداد',t:'تنفيذ سند لأمر بقيمة ٨٥,٠٠٠ ر.س',from:'شركة المدار للتوريد',type:'تنفيذ',fee:'١٠٪ من المحصّل',d:'منذ ساعتين',st:'جديدة'},
+ {id:2,src:'مبتدأ',t:'صياغة عقد تأسيس وشراكة لشركة ذات مسؤولية محدودة',from:'مؤسسي شركة نواة التقنية',type:'استشارة وعقود',fee:'٤,٥٠٠ ر.س',d:'منذ ٥ ساعات',st:'جديدة'},
+ {id:3,src:'حوكم',t:'رأي قانوني في تعارض مصالح عضو مجلس إدارة',from:'شركة الأفق القابضة',type:'استشارة',fee:'٣,٠٠٠ ر.س',d:'أمس',st:'جديدة'},
+ {id:4,src:'استرداد',t:'تنفيذ حكم نهائي بقيمة ٢٢٠,٠٠٠ ر.س',from:'مؤسسة الريان التجارية',type:'تنفيذ',fee:'٨٪ من المحصّل',d:'أمس',st:'مقبولة'},
+ {id:5,src:'دليل المحامين',t:'حجز استشارة عن فصل تعسفي',from:'تركي الشمري',type:'استشارة',fee:'٣٥٠ ر.س (مدفوعة)',d:'قبل يومين',st:'مقبولة'}];
+V.inbound=()=>{const nw=INBOUND.filter(x=>x.st==='جديدة');
+ return `<div class="head"><div><h1>قضايا واردة</h1><p>قضايا وطلبات تصلك من منظومة إتقان: الديون المتعثرة من استرداد، والشركات الجديدة من مبتدأ، ومجالس الإدارة من حوكم، والعملاء من دليل المحامين.</p></div><span class="pill p-warn" style="align-self:center;font-size:13px">${num(nw.length)} بانتظار ردك</span></div>
+ <div class="kpis"><div class="kpi"><span>وصلتك هذا الشهر</span><b>${num(14)}</b></div><div class="kpi"><span>قبلتها</span><b class="up">${num(9)}</b></div><div class="kpi"><span>أتعاب متوقعة منها</span><b>${sar(38500)}</b></div><div class="kpi"><span>اشتراكك الشهري</span><b style="color:var(--muted)">${sar(149)}</b><em class="up">غطّته أول قضية</em></div></div>
+ <div class="list panel">${INBOUND.map(x=>`<div class="row" style="flex-wrap:wrap;align-items:flex-start"><div class="t" style="min-width:240px"><span class="pill ${SRC[x.src]}">من ${x.src}</span><b style="margin-top:6px">${x.t}</b><small>${x.from} · ${x.type} · ${x.d}</small><small style="display:block">الأتعاب المقترحة: <b style="color:var(--fg)">${x.fee}</b></small></div>${x.st==='جديدة'?`<div class="actions"><button class="btn pri" onclick="takeIn(${x.id})">قبول وفتح ملف</button><button class="btn" onclick="dropIn(${x.id})">اعتذار</button></div>`:`<span class="pill ${x.st==='مقبولة'?'p-ok':'p-mute'}">${x.st}</span>`}</div>`).join('')}</div>
+ <small style="color:var(--muted)">تُوزَّع الطلبات حسب تخصصك ومدينتك وتقييم عملائك. ويُقتطع من أتعاب كل قضية مقبولة عمولة إحالة صغيرة لإتقان.</small>`};
+function takeIn(id){const x=INBOUND.find(i=>i.id===id);x.st='مقبولة';const cid=Math.max(...CASES.map(c=>c.id))+1;
+ CLIENTS.push({id:CLIENTS.length+1,n:x.from,t:x.from.startsWith('شركة')||x.from.startsWith('مؤسس')?'شركة':'فرد',cr:'—',ph:'—',cases:1,due:0});
+ CASES.unshift({id:cid,title:x.t,client:CLIENTS.length,opp:'—',type:x.type==='تنفيذ'?'تنفيذ':'تجاري',court:x.type==='تنفيذ'?'محكمة التنفيذ بالرياض':'—',deg:'—',stage:0,lawyer:1,fee:0,paid:0,next:'',ready:28,najiz:''});
+ render();toast('قُبل الطلب وفُتح ملف القضية رقم '+num(cid))}
+function dropIn(id){INBOUND.find(i=>i.id===id).st='معتذر عنها';render();toast('اعتذرت، وسيُحال الطلب لمحامٍ آخر')}
+
+V.profile=()=>`<div class="head"><div><h1>صفحتي العامة</h1><p>صفحتك الاحترافية على الإنترنت، وتظهر أيضًا في دليل محامي إتقان. ضع رابطها في حساباتك وبطاقتك.</p></div><div class="actions"><button class="btn" onclick="toast('نُسخ الرابط')">نسخ الرابط</button><button class="btn pri" onclick="toast('حُفظت التعديلات (عرض تجريبي)')">تعديل الصفحة</button></div></div>
+ <div class="num" dir="ltr" style="font-weight:600;color:var(--brand);text-align:right">wathiq.itqanbs.sa/faisal-alotaibi</div>
+ <div style="border:1px solid var(--line);border-radius:12px;overflow:hidden;background:var(--surface)">
+  <div style="background:var(--ink);color:var(--ink-fg);padding:28px;display:flex;gap:18px;align-items:center;flex-wrap:wrap"><div class="av" style="width:76px;height:76px;font-size:30px;background:var(--accent);color:var(--ink)">ف</div><div style="min-width:0;flex:1"><h2 style="font-family:var(--display);font-size:24px;margin:0">المحامي فيصل العتيبي</h2><p style="margin:2px 0 8px;opacity:.75">محامٍ مرخّص · الرياض · ١٢ سنة خبرة</p><div style="display:flex;gap:6px;flex-wrap:wrap">${['تجاري','عمالي','تنفيذ','عقود الشركات'].map(t=>`<span class="pill" style="background:rgba(255,255,255,.1);color:inherit">${t}</span>`).join('')}</div></div><div style="text-align:center"><b style="font-family:var(--display);font-size:26px;color:#f0d49d">٤٫٩</b><small style="display:block;opacity:.7">من ٣٨ تقييمًا</small></div></div>
+  <div class="grid g2" style="padding:22px">
+   <div style="display:flex;flex-direction:column;gap:14px;min-width:0"><div><b>نبذة</b><p style="margin:4px 0 0;color:var(--muted)">أترافع في القضايا التجارية والعمالية أمام محاكم الرياض، وأقدم استشارات للشركات الناشئة في عقود التأسيس والشراكة.</p></div>
+   <div class="dgrid" style="grid-template-columns:repeat(auto-fill,minmax(150px,1fr))">${[['استشارة هاتفية','٣٠ دقيقة','٣٥٠ ر.س'],['استشارة حضورية','٦٠ دقيقة','٦٠٠ ر.س'],['مراجعة عقد','خلال ٤٨ ساعة','٩٠٠ ر.س']].map(s=>`<div class="dcard"><h3>${s[0]}</h3><small>${s[1]}</small><b style="color:var(--accent)">${s[2]}</b></div>`).join('')}</div>
+   <small style="color:var(--muted)">رقم الترخيص موثّق من وثيق ✓</small></div>
+   <div class="panel" style="display:flex;flex-direction:column;gap:10px"><b>احجز استشارة</b><small style="color:var(--muted)">الأحد ١ نوفمبر</small><div style="display:flex;gap:6px;flex-wrap:wrap">${['٩:٠٠ ص','١٠:٣٠ ص','١:٠٠ م','٤:٠٠ م','٧:٣٠ م'].map((t,i)=>`<button class="btn slot" style="padding:6px 12px" onclick="document.querySelectorAll('.slot').forEach(b=>b.style.borderColor='');this.style.borderColor='var(--brand)'">${t}</button>`).join('')}</div><button class="btn pri" onclick="bookPay()">احجز وادفع ٣٥٠ ر.س</button><small style="color:var(--muted)">الدفع عبر مدى وApple Pay، ويصلك المبلغ مباشرة.</small></div>
+  </div></div>`;
+function bookPay(){INBOUND.unshift({id:INBOUND.length+10,src:'دليل المحامين',t:'استشارة هاتفية محجوزة من صفحتك',from:'عميل جديد',type:'استشارة',fee:'٣٥٠ ر.س (مدفوعة)',d:'الآن',st:'مقبولة'});toast('تم الحجز والدفع، وأُضيف الموعد إلى قضاياك الواردة')}
+
+V.plans=()=>{const P=[
+ ['المحامي المستقل','١٤٩','لمحامٍ واحد',['صفحتك العامة وحجز الاستشارات','الظهور في دليل محامي إتقان','استقبال قضايا من استرداد ومبتدأ وحوكم','إدارة القضايا والجلسات','الربط مع ناجز','تذكير واتساب'],'مجانًا في السنة الأولى لحديثي الترخيص',1],
+ ['المكتب','٥٩٩','حتى ٥ مستخدمين',['كل ما في باقة المستقل','فحص تعارض المصالح','أمانات الموكلين','المساعد الذكي','الاستقبال والفحص والحضور','بوابة الموكل'],'',0],
+ ['المؤسسة','١,٢٩٠','حتى ١٥ مستخدمًا',['كل ما في باقة المكتب','الربط مع محور للمحاسبة والرواتب','فواتير إلكترونية معتمدة','الربط مع واثق ونفاذ','شاشة العرض وموقع المكتب','مدير حساب مخصص'],'',0]];
+ return `<div class="head"><div><h1>الباقات</h1><p>ابدأ وحدك، وكبّر مكتبك معنا. السنوي بسعر ١٠ أشهر، والانتقال من أي منصة أخرى مجاني.</p></div><span class="demo">أسعار مقترحة للعرض</span></div>
+ <div class="grid g3">${P.map(p=>`<section class="panel" style="display:flex;flex-direction:column;gap:10px;${p[5]?'border:2px solid var(--brand)':''}">${p[5]?'<span class="pill p-ok" style="align-self:flex-start">باب الدخول</span>':''}<h2 style="margin:0;font-size:18px">${p[0]}</h2><div><b style="font-family:var(--display);font-size:30px">${p[1]}</b> <span style="color:var(--muted)">ر.س شهريًا</span></div><small style="color:var(--muted)">${p[2]} · غير شامل الضريبة</small>
+ <div style="display:flex;flex-direction:column">${p[3].map(f=>`<div class="check"><i style="background:var(--ok-soft);color:var(--ok)">✓</i>${f}</div>`).join('')}</div>${p[4]?`<span class="pill p-acc" style="white-space:normal">${p[4]}</span>`:''}<button class="btn ${p[5]?'pri':''}" style="margin-top:auto;justify-content:center" onclick="toast('بدأت التجربة المجانية (عرض تجريبي)')">ابدأ مجانًا ١٤ يومًا</button></section>`).join('')}</div>`};
+
+function mehwarPanel(){return `<section class="panel" style="display:flex;flex-wrap:wrap;gap:16px;align-items:center;justify-content:space-between;border-color:var(--brand)"><div style="min-width:0;flex:1 1 280px"><h2 style="margin:0 0 4px">مربوط بمحور ${'<span class="pill p-ok">متصل</span>'}</h2><small style="color:var(--muted)">الأتعاب والفواتير في وثيق تتحول تلقائيًا إلى قيود محاسبية في محور، مع الرواتب والتأمينات وحماية الأجور. آخر مزامنة قبل ١٠ دقائق.</small></div><button class="btn pri" onclick="toast('رُحّلت ٣ فواتير إلى محور')">ترحيل الفواتير الآن</button></section>`}
+function govPanel(){return `<section class="panel"><h2>الربط الحكومي</h2><div class="dgrid" style="grid-template-columns:repeat(auto-fill,minmax(170px,1fr))">${[['ناجز','مزامنة القضايا والجلسات والأحكام'],['نفاذ','الدخول الآمن وتوقيع العقود'],['واثق','السجل التجاري والوكالات والعنوان الوطني'],['هيئة الزكاة','الفوترة الإلكترونية']].map(g=>`<div class="dcard"><h3>${g[0]} <span class="pill p-ok" style="font-size:11px">متصل</span></h3><small>${g[1]}</small></div>`).join('')}</div></section>`}
+const _fin2=V.finance;V.finance=()=>{const h=_fin2();const i=h.indexOf('<div class="kpis">');return h.slice(0,i)+mehwarPanel()+h.slice(i)};
+const _set2=V.settings;V.settings=()=>_set2()+govPanel();
+const _home2=V.home;V.home=()=>{const h=_home2();const i=h.indexOf('<div class="kpis">');const n=INBOUND.filter(x=>x.st==='جديدة').length;
+ return h.slice(0,i)+(n?`<a href="#inbound" class="panel" style="display:flex;gap:12px;align-items:center;text-decoration:none;color:inherit;border-color:var(--brand);background:var(--brand-soft)"><span style="color:var(--brand)">${svg('inbound').replace('<svg','<svg width="24" height="24"')}</span><div style="flex:1;min-width:0"><b>لديك ${num(n)} قضايا واردة جديدة من منظومة إتقان</b><small style="display:block;color:var(--muted)">من استرداد ومبتدأ وحوكم، بأتعاب متوقعة تتجاوز ١٠ آلاف ريال</small></div><span class="btn pri">اعرضها ←</span></a>`:'')+h.slice(i)};
 
 /* ---------- shell ---------- */
 function route(){const h=location.hash.slice(1);return V[h]?h:'home'}
