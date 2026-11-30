@@ -17,7 +17,7 @@ const fd=s=>{if(!s)return '—';const d=new Date(s+'T00:00');return d.toLocaleDa
 const fdy=s=>{if(!s)return '—';const d=new Date(s+'T00:00');return d.toLocaleDateString('ar-SA-u-ca-gregory',{day:'numeric',month:'long',year:'numeric'})};
 const addDays=(s,n)=>{const d=new Date(s+'T00:00');d.setDate(d.getDate()+n);return isoDate(d)};
 const dDiff=(a,b)=>Math.round((new Date(a+'T00:00')-new Date(b+'T00:00'))/864e5);
-function toast(m,bad){const t=document.createElement('div');t.className='toast';if(bad)t.style.background='var(--bad)';t.textContent=m;document.body.appendChild(t);setTimeout(()=>t.remove(),2600)}
+function toast(m,bad){document.querySelectorAll('.toast').forEach(x=>x.remove());const t=document.createElement('div');t.className='toast';if(bad)t.style.background='var(--bad)';t.textContent=m;document.body.appendChild(t);setTimeout(()=>t.remove(),2600)}
 function closeL(){$('#layer').innerHTML=''}
 function modal(title,body,onSubmit,submitLabel='حفظ'){
  $('#layer').innerHTML=`<div class="modal"><form id="mf" novalidate><h2 style="margin:0;font-family:var(--display);font-size:19px">${title}</h2>${body}<div id="mferr"></div><div class="actions"><button class="btn pri" type="submit">${submitLabel}</button><button class="btn" type="button" onclick="closeL()">إلغاء</button></div></form></div>`;
@@ -33,12 +33,13 @@ function arMsg(err){const m=(err&&(err.message||err.error_description))||String(
  if(/Password should be/i.test(m))return 'كلمة المرور قصيرة. استخدم ٨ أحرف على الأقل.';
  if(/rate limit|too many/i.test(m))return 'محاولات كثيرة. انتظر دقيقة ثم حاول مرة أخرى.';
  if(/Failed to fetch|NetworkError/i.test(m))return 'تعذّر الاتصال بالخادم. تحقق من الإنترنت ثم حاول مرة أخرى.';
+ if(/TRUST_INSUFFICIENT/.test(m))return m.replace(/^.*TRUST_INSUFFICIENT:\s*/,'');
  if(/row-level security|permission denied/i.test(m))return 'ليست لديك صلاحية لهذا الإجراء.';
  return 'حدث خطأ: '+m}
 
 /* ================= data layer ================= */
-const S={user:null,me:null,office:null,members:[],invites:[],clients:[],cases:[],events:[],tasks:[],payments:[],expenses:[],visits:[]};
-const ORDER={clients:['name',true],cases:['id',false],events:['event_date',true],tasks:['due_date',true],payments:['due_date',true],expenses:['spent_on',false],visits:['created_at',false],members:['created_at',true],invites:['created_at',false]};
+const S={user:null,me:null,office:null,members:[],invites:[],clients:[],cases:[],events:[],tasks:[],payments:[],expenses:[],visits:[],attendance:[],custody:[],trust_tx:[]};
+const ORDER={clients:['name',true],cases:['id',false],events:['event_date',true],tasks:['due_date',true],payments:['due_date',true],expenses:['spent_on',false],visits:['created_at',false],members:['created_at',true],invites:['created_at',false],attendance:['day',false],custody:['tx_date',false],trust_tx:['tx_date',false]};
 async function load(...tables){await Promise.all(tables.map(async t=>{
   if(t==='invites'&&!isAdmin()){S.invites=[];return}
   const [col,asc]=ORDER[t];const {data,error}=await sb.from(t).select('*').order(col,{ascending:asc});if(error)throw error;S[t]=data||[]}))}
@@ -115,7 +116,7 @@ async function boot(){if(booting)return;booting=true;
   if(!me){showCreateOffice();return}
   S.me=me;
   const {data:off}=await sb.from('offices').select('*').eq('id',me.office_id).single();S.office=off;
-  await load('members','invites','clients','cases','events','tasks','payments','expenses','visits');
+  await load('members','invites','clients','cases','events','tasks','payments','expenses','visits','attendance','custody','trust_tx');
   shell();render();
  }catch(err){$('#root').innerHTML=authCard(`<div class="err">${esc(arMsg(err))}</div><button class="btn pri" style="justify-content:center" onclick="boot()">حاول مرة أخرى</button><button class="linkbtn" onclick="signOut()">تسجيل الخروج</button>`)}
  finally{booting=false}}
@@ -232,7 +233,7 @@ function openCase(id,tab){const c=cs(id);if(!c)return;if(tab!=null)caseTab=tab;
  <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px"><div style="min-width:0"><small style="color:var(--muted)">قضية رقم ${nid(c.id)} · ${esc(c.case_type)}</small><h2 style="font-family:var(--display);margin:2px 0 6px;font-size:21px">${esc(c.title)}</h2>${stPill(c.stage)}</div><button class="iconbtn" onclick="closeL()" aria-label="إغلاق">✕</button></div>
  ${dl&&c.stage===3?`<div class="alert"><div><b>آخر يوم للاعتراض: ${fd(dl)}</b><br><small>صدر الحكم ${fd(c.judged_on)}${dl>=TODAY?'، والمتبقي '+num(dDiff(dl,TODAY))+' يومًا':'، وقد انتهت المدة'}. (٣٠ يومًا من تسلّم الحكم، راجع المدة النظامية لنوع الدعوى)</small></div></div>`:''}
  <div class="tabs">${tabs.map((t,i)=>`<button class="${i===caseTab?'on':''}" onclick="openCase(${id},${i})">${t}</button>`).join('')}</div><div>${body}</div>
- <div class="actions" style="margin-top:auto;padding-top:10px;border-top:1px solid var(--line)">${c.stage>0?`<button class="btn" onclick="setStage(${id},${c.stage-1})">← رجوع إلى: ${STAGES[c.stage-1]}</button>`:''}${c.stage<4?`<button class="btn pri" onclick="setStage(${id},${c.stage+1})">نقل إلى: ${STAGES[c.stage+1]} →</button>`:''}</div></aside>`}
+ <div class="actions" style="margin-top:auto;padding-top:10px;border-top:1px solid var(--line)">${c.client_id?`<button class="btn" onclick="waCase(${id})">واتساب للموكل</button>`:''}${c.stage>0?`<button class="btn" onclick="setStage(${id},${c.stage-1})">← رجوع إلى: ${STAGES[c.stage-1]}</button>`:''}${c.stage<4?`<button class="btn pri" onclick="setStage(${id},${c.stage+1})">نقل إلى: ${STAGES[c.stage+1]} →</button>`:''}</div></aside>`}
 function editCase(id){const c=cs(id);modal('تعديل القضية',caseForm(c),async()=>{const row=await readCaseForm();await upd('cases',id,row);closeL();await refresh('cases');openCase(id,0);toast('حُفظت التعديلات')});wireCaseForm()}
 function deleteCase(id){const c=cs(id);modal('حذف القضية',`<p style="margin:0">سيُحذف ملف «${esc(c.title)}» مع مواعيده نهائيًا. المهام والدفعات تبقى دون ربط بقضية. لا يمكن التراجع.</p>`,async()=>{await del('cases',id);closeL();await refresh('cases','events','tasks','payments','expenses');toast('حُذفت القضية')},'نعم، احذف')}
 async function toggleCheck(id,k){const c=cs(id);const ch={...(c.checklist||{})};ch[k]=!ch[k];await run(async()=>{await upd('cases',id,{checklist:ch});c.checklist=ch;openCase(id);renderView()})}
@@ -247,7 +248,7 @@ V.calendar=()=>{const first=new Date(calY,calM,1),start=first.getDay(),days=new 
  let cells='';for(let i=0;i<rows*7;i++){const dn=i-start+1,inM=dn>=1&&dn<=days;const ds=inM?`${calY}-${pad(calM+1)}-${pad(dn)}`:'';const evs=inM?S.events.filter(e=>e.event_date===ds):[];
   cells+=`<div class="d ${inM?'':'o'} ${ds===TODAY?'today':''}" ${inM?`ondblclick="newEvent(null,'${ds}')"`:''}><span class="n">${inM?num(dn):''}</span>${evs.map(e=>`<span class="ev ev-click" style="${evStyle(e.kind)}" title="${esc(e.title)}" onclick="editEvent(${e.id})">${esc(e.event_time||'')} ${esc(e.title)}</span>`).join('')}</div>`}
  const up=S.events.filter(e=>e.event_date>=TODAY).sort((a,b)=>(a.event_date+(a.event_time||'')).localeCompare(b.event_date+(b.event_time||''))).slice(0,8);
- return `<div class="head"><div><h1>التقويم والجلسات</h1><p>كل المواعيد في تقويم واحد. اضغط على أي موعد لتعديله أو لتسجيل ما تم فيه.</p></div><div class="actions"><button class="btn" onclick="calShift(-1)">→ السابق</button><b style="align-self:center;min-width:120px;text-align:center">${name}</b><button class="btn" onclick="calShift(1)">التالي ←</button><button class="btn pri" onclick="newEvent()">+ موعد</button></div></div>
+ return `<div class="head"><div><h1>التقويم والجلسات</h1><p>كل المواعيد في تقويم واحد. اضغط على أي موعد لتعديله أو لتسجيل ما تم فيه.</p></div><div class="actions"><button class="btn" onclick="calShift(-1)">→ السابق</button><b style="align-self:center;min-width:120px;text-align:center">${name}</b><button class="btn" onclick="calShift(1)">التالي ←</button><button class="btn" onclick="displayScreen()">شاشة العرض</button><button class="btn pri" onclick="newEvent()">+ موعد</button></div></div>
  <div class="legend">${Object.keys(KINDS).map(k=>`<span><i style="background:${KINDS[k]}"></i>${k}</span>`).join('')}</div>
  <div class="grid g2" style="grid-template-columns:minmax(0,2.2fr) minmax(0,1fr)"><div class="cal">${['الأحد','الاثنين','الثلاثاء','الأربعاء','الخميس','الجمعة','السبت'].map(d=>`<div class="dh">${d}</div>`).join('')}${cells}</div>
  <section class="panel"><h2>المواعيد القادمة</h2>${up.length?`<div class="list">${up.map(evRow).join('')}</div>`:emptyBox('لا مواعيد قادمة','')}</section></div>`};
@@ -366,11 +367,112 @@ V.library=()=>`<div class="head"><div><h1>المكتبة القانونية</h1>
 
 /* ================= SETTINGS ================= */
 V.settings=()=>`<div class="head"><div><h1>الإعدادات</h1><p>بيانات المكتب وحسابك.</p></div></div>
- <div class="grid g2"><section class="panel"><h2>بيانات المكتب</h2><dl class="dl"><dt>الاسم</dt><dd>${esc(S.office.name)}</dd><dt>الرقم الموحد</dt><dd class="num" dir="ltr" style="text-align:right">${esc(S.office.unified_no||'—')}</dd><dt>عدد الأعضاء</dt><dd class="num">${num(S.members.length)}</dd><dt>مكان البيانات</dt><dd>خوادم مشفّرة، وكل مكتب منفصل تمامًا عن غيره</dd></dl>${isAdmin()?`<button class="btn" style="margin-top:12px" onclick="editOffice()">تعديل بيانات المكتب</button>`:''}</section>
+ <div class="grid g2"><section class="panel"><h2>بيانات المكتب</h2><dl class="dl"><dt>الاسم</dt><dd>${esc(S.office.name)}</dd><dt>الرقم الموحد</dt><dd class="num" dir="ltr" style="text-align:right">${esc(S.office.unified_no||'—')}</dd><dt>بداية الدوام</dt><dd class="num">${esc(workStart())}</dd><dt>عدد الأعضاء</dt><dd class="num">${num(S.members.length)}</dd><dt>مكان البيانات</dt><dd>خوادم مشفّرة، وكل مكتب منفصل تمامًا عن غيره</dd></dl>${isAdmin()?`<button class="btn" style="margin-top:12px" onclick="editOffice()">تعديل بيانات المكتب</button>`:''}</section>
  <section class="panel"><h2>حسابي</h2><dl class="dl"><dt>الاسم</dt><dd>${esc(S.me.full_name)}</dd><dt>البريد</dt><dd dir="ltr" style="text-align:right">${esc(S.user.email)}</dd><dt>الصلاحية</dt><dd>${ROLE[S.me.role]}</dd></dl>
  <div class="actions" style="margin-top:12px"><button class="btn" onclick="changePassword()">تغيير كلمة المرور</button><button class="btn" style="color:var(--bad)" onclick="signOut()">${svg('out',16)} تسجيل الخروج</button></div></section></div>`;
-function editOffice(){modal('بيانات المكتب',`<label class="fld">الاسم<input id="o_n" required value="${esc(S.office.name)}"></label><label class="fld">الرقم الموحد<input id="o_u" dir="ltr" inputmode="numeric" value="${esc(S.office.unified_no||'')}"></label>`,async()=>{await upd('offices',S.office.id,{name:val('o_n'),unified_no:val('o_u')||null});S.office.name=val('o_n');S.office.unified_no=val('o_u')||null;closeL();shell();render();toast('حُفظ الاسم')})}
+function editOffice(){modal('بيانات المكتب',`<label class="fld">الاسم<input id="o_n" required value="${esc(S.office.name)}"></label><label class="fld">الرقم الموحد<input id="o_u" dir="ltr" inputmode="numeric" value="${esc(S.office.unified_no||'')}"></label><label class="fld">بداية الدوام (لحساب التأخير)<input id="o_w" type="time" required value="${esc(workStart())}"></label>`,async()=>{await upd('offices',S.office.id,{name:val('o_n'),unified_no:val('o_u')||null,work_start:val('o_w')||'08:00'});S.office.name=val('o_n');S.office.unified_no=val('o_u')||null;S.office.work_start=val('o_w')||'08:00';closeL();shell();render();toast('حُفظ الاسم')})}
 function changePassword(){modal('تغيير كلمة المرور',`<label class="fld">كلمة المرور الجديدة (٨ أحرف على الأقل)<input id="pw" type="password" dir="ltr" minlength="8" required autocomplete="new-password"></label>`,async()=>{const {error}=await sb.auth.updateUser({password:$('#pw').value});if(error)throw error;closeL();toast('تم تغيير كلمة المرور')})}
+
+/* ================= staff management ================= */
+const tTime=ts=>ts?new Date(ts).toLocaleTimeString('ar-SA',{hour:'numeric',minute:'2-digit'}):'—';
+const hm=ts=>{const d=new Date(ts);return pad(d.getHours())+':'+pad(d.getMinutes())};
+const workStart=()=>String(S.office?.work_start||'08:00').slice(0,5);
+const myToday=()=>S.attendance.find(a=>a.user_id===S.me.user_id&&a.day===TODAY);
+function attStatus(uid){const a=S.attendance.find(x=>x.user_id===uid&&x.day===TODAY);
+ if(!a||!a.check_in)return ['لم يسجّل بعد','p-mute'];if(a.check_out)return ['انصرف '+tTime(a.check_out),'p-mute'];
+ const late=hm(a.check_in)>workStart();return [(late?'متأخر · ':'حاضر · ')+tTime(a.check_in),late?'p-warn':'p-ok']}
+async function punch(){const a=myToday();await run(async()=>{
+ if(!a)await ins('attendance',{user_id:S.me.user_id,day:TODAY,check_in:new Date().toISOString()});
+ else if(!a.check_out)await upd('attendance',a.id,{check_out:new Date().toISOString()});
+ await refresh('attendance')},!a?'سُجّل حضورك الساعة '+tTime(new Date()):'سُجّل انصرافك، يومك سعيد')}
+const workload=uid=>S.cases.filter(c=>c.lawyer_id===uid&&c.stage<4).length+S.tasks.filter(t=>t.assignee===uid&&t.status!=='منجزة').length;
+let attMonth=TODAY.slice(0,7);
+function monthReport(){const rows=S.members.map(m=>{const L=S.attendance.filter(a=>a.user_id===m.user_id&&a.day.startsWith(attMonth)&&a.check_in);
+ const late=L.filter(a=>hm(a.check_in)>workStart()).length,noOut=L.filter(a=>!a.check_out&&a.day<TODAY).length;
+ const hrs=L.filter(a=>a.check_out).reduce((s,a)=>s+(new Date(a.check_out)-new Date(a.check_in))/36e5,0);
+ return `<tr style="cursor:default"><td><b>${esc(m.full_name)}</b></td><td class="num">${num(L.length)}</td><td class="num">${late?`<span class="pill p-warn">${num(late)}</span>`:num(0)}</td><td class="num">${num(Math.round(hrs))}</td><td class="num">${noOut?`<span class="pill p-bad">${num(noOut)}</span>`:num(0)}</td></tr>`}).join('');
+ return `<div class="tablewrap" style="border:0"><table style="min-width:520px"><thead><tr><th>الموظف</th><th>أيام الحضور</th><th>أيام التأخير</th><th>ساعات العمل</th><th>بلا تسجيل انصراف</th></tr></thead><tbody>${rows}</tbody></table></div>`}
+V.team=()=>{const a=myToday();
+ const punchBtn=!a?`<button class="btn pri" onclick="punch()">سجّل حضوري</button>`:!a.check_out?`<button class="btn pri" onclick="punch()">سجّل انصرافي</button>`:`<span class="pill p-mute" style="align-self:center">انتهى دوامك اليوم</span>`;
+ const today=S.members.map(m=>{const r=S.attendance.find(x=>x.user_id===m.user_id&&x.day===TODAY);const st=attStatus(m.user_id);
+  return `<tr style="cursor:default"><td><b>${esc(m.full_name)}</b></td><td class="num">${r&&r.check_in?tTime(r.check_in):'—'}</td><td class="num">${r&&r.check_out?tTime(r.check_out):'—'}</td><td><span class="pill ${st[1]}">${st[0].split(' · ')[0]}</span></td></tr>`}).join('');
+ return `<div class="head"><div><h1>الفريق</h1><p>بيانات الموظفين، والحضور والانصراف، وتوزيع العمل.</p></div><div class="actions">${punchBtn}${isAdmin()?`<button class="btn" onclick="addMember()">+ إضافة موظف</button>`:''}</div></div>
+ <div class="grid g3">${S.members.map(m=>{const w=workload(m.user_id),st=attStatus(m.user_id);
+ return `<section class="panel" style="display:flex;flex-direction:column;gap:10px"><div style="display:flex;gap:12px;align-items:center"><div class="av" style="width:44px;height:44px">${esc(m.full_name[0])}</div><div style="min-width:0"><b style="display:block">${esc(m.full_name)}${m.user_id===S.me.user_id?' (أنت)':''}</b><small style="color:var(--muted)">${esc(m.title||ROLE[m.role])}</small></div></div>
+ <dl class="dl"><dt>الصلاحية</dt><dd><span class="pill p-info role-pill">${ROLE[m.role]}</span></dd><dt>اليوم</dt><dd><span class="pill ${st[1]}">${st[0]}</span></dd>${m.license_no?`<dt>رقم الترخيص</dt><dd class="num">${esc(m.license_no)}</dd>`:''}${m.phone?`<dt>الجوال</dt><dd class="num" dir="ltr" style="text-align:right">${esc(m.phone)}</dd>`:''}<dt>قضايا مسندة</dt><dd class="num">${num(S.cases.filter(c=>c.lawyer_id===m.user_id&&c.stage<4).length)}</dd><dt>مهام مفتوحة</dt><dd class="num">${num(S.tasks.filter(t=>t.assignee===m.user_id&&t.status!=='منجزة').length)}</dd></dl>
+ <div><small style="color:var(--muted)">ضغط العمل</small><div class="bar"><i style="width:${Math.min(100,w*10)}%;${w>=8?'background:var(--bad)':w>=5?'background:var(--warn)':''}"></i></div></div>
+ ${isAdmin()?`<button class="btn" style="padding:5px 12px;font-size:13px;align-self:flex-start" onclick="editMember('${m.user_id}')">تعديل بيانات الموظف</button>`:''}</section>`}).join('')}</div>
+ <section class="panel"><h2>الحضور اليوم <small style="color:var(--muted);font-weight:400">بداية الدوام ${esc(workStart())}</small></h2><div class="tablewrap" style="border:0"><table style="min-width:440px"><thead><tr><th>الموظف</th><th>الحضور</th><th>الانصراف</th><th>الحالة</th></tr></thead><tbody>${today}</tbody></table></div></section>
+ <section class="panel"><h2>التقرير الشهري <input type="month" class="f" aria-label="الشهر" value="${attMonth}" max="${TODAY.slice(0,7)}" onchange="attMonth=this.value||attMonth;renderView()"></h2>${monthReport()}</section>`};
+function editMember(uid){const m=S.members.find(x=>x.user_id===uid);const self=uid===S.me.user_id;
+ modal('بيانات '+esc(m.full_name),`<label class="fld">الاسم<input id="r_n" required value="${esc(m.full_name)}"></label>
+ <div class="grid2f"><label class="fld">المسمى الوظيفي<input id="r_t" value="${esc(m.title||'')}" placeholder="مثال: محامٍ أول"></label><label class="fld">الصلاحية<select id="r_r" ${self?'disabled':''}>${opts(Object.entries(ROLE),m.role)}</select></label></div>
+ <div class="grid2f"><label class="fld">رقم ترخيص المحاماة<input id="r_l" dir="ltr" value="${esc(m.license_no||'')}"></label><label class="fld">الجوال<input id="r_p" dir="ltr" inputmode="tel" value="${esc(m.phone||'')}"></label></div>
+ ${self?'':`<button type="button" class="linkbtn" style="align-self:flex-start" onclick="resetMemberPw('${uid}')">نسي كلمة المرور؟ عيّن له كلمة جديدة</button><button type="button" class="linkbtn" style="color:var(--bad);align-self:flex-start" onclick="removeMember('${uid}')">إزالة الموظف من المكتب</button>`}`,
+ async()=>{const p={full_name:val('r_n'),title:val('r_t')||null,license_no:val('r_l')||null,phone:val('r_p')||null};if(!self)p.role=val('r_r');
+  await upd('members',uid,p,'user_id');if(self)Object.assign(S.me,p);closeL();await refresh('members');toast('حُفظت بيانات الموظف')})}
+
+/* ================= custody (عهد) ================= */
+const custodyBal=uid=>S.custody.filter(x=>x.user_id===uid).reduce((s,x)=>s+(x.kind==='استلام'?1:-1)*Number(x.amount),0);
+function custodyPanel(){const ids=[...new Set(S.custody.map(x=>x.user_id))];
+ return `<section class="panel"><h2>العُهد لدى الموظفين <span class="actions">${isAdmin()?`<button class="btn" style="padding:4px 10px;font-size:13px" onclick="custodyOp('استلام')">+ صرف عهدة</button>`:''}<button class="btn" style="padding:4px 10px;font-size:13px" onclick="custodyOp('صرف')">− مصروف من عهدة</button></span></h2>
+ ${ids.length?`<div class="list">${ids.map(u=>{const got=S.custody.filter(x=>x.user_id===u&&x.kind==='استلام').reduce((s,x)=>s+Number(x.amount),0),spent=S.custody.filter(x=>x.user_id===u&&x.kind==='صرف').reduce((s,x)=>s+Number(x.amount),0),b=got-spent;
+ return `<div class="row" style="flex-wrap:wrap"><div class="t" style="min-width:180px"><b>${esc(mem(u).full_name)}</b><small>استلم ${sar(got)} · صرف ${sar(spent)}</small><div class="bar" style="margin-top:6px"><i style="width:${got?Math.min(100,spent/got*100):0}%;background:var(--accent)"></i></div></div><span class="pill ${b<0?'p-bad':'p-info'}">المتبقي ${sar(b)}</span></div>`}).join('')}</div>
+ <details style="margin-top:8px"><summary style="cursor:pointer;color:var(--brand);font-weight:600">آخر الحركات</summary><div class="list">${S.custody.slice(0,10).map(x=>`<div class="row"><div class="t"><b>${esc(x.note||x.kind)}</b><small>${esc(mem(x.user_id).full_name)} · ${fd(x.tx_date)}${x.case_id&&cs(x.case_id)?' · قضية '+nid(x.case_id):''}</small></div><b class="num ${x.kind==='استلام'?'up':'down'}">${x.kind==='استلام'?'+':'−'}${sar(x.amount)}</b>${isAdmin()?`<button class="iconx" aria-label="حذف" onclick="delCustody(${x.id})">✕</button>`:''}</div>`).join('')}</div></details>`
+ :emptyBox('لا عُهد مسجلة','عندما تسلّم موظفًا مبلغًا لمصروفات القضايا، سجّله هنا وتابع صرفه.')}</section>`}
+function custodyOp(kind){const recv=kind==='استلام';
+ modal(recv?'صرف عهدة لموظف':'مصروف من عهدة',`<div class="grid2f"><label class="fld">الموظف<select id="u_u" ${!isAdmin()?'disabled':''}>${opts(S.members.map(m=>[m.user_id,m.full_name]),S.me.user_id)}</select></label><label class="fld">المبلغ (ر.س)<input id="u_a" type="number" min="1" step="any" required></label></div>
+ <label class="fld">البيان<input id="u_n" required placeholder="${recv?'مثال: عهدة رسوم ومصروفات الشهر':'مثال: رسوم تصديق وكالة'}"></label>
+ <div class="grid2f"><label class="fld">التاريخ<input id="u_d" type="date" value="${TODAY}"></label>${recv?'':`<label class="fld">القضية<select id="u_c">${caseOpts()}</select></label>`}</div><div id="u_w"></div>`,
+ async()=>{const u=isAdmin()?val('u_u'):S.me.user_id,a=Number(val('u_a'));
+  if(!recv&&a>custodyBal(u)&&!$('#u_w').dataset.ok){$('#u_w').dataset.ok=1;$('#u_w').innerHTML=`<div class="alert"><div>المبلغ أكبر من المتبقي في العهدة (${sar(custodyBal(u))}). اضغط حفظ مرة أخرى إذا كان صحيحًا.</div></div>`;$('#mf .btn.pri').disabled=false;return}
+  await ins('custody',{user_id:u,kind,amount:a,note:val('u_n'),tx_date:val('u_d')||TODAY,case_id:recv?null:nOrNull(val('u_c'))});closeL();await refresh('custody');toast('سُجّلت الحركة')})}
+async function delCustody(id){await run(async()=>{await del('custody',id);await refresh('custody')},'حُذفت الحركة')}
+
+/* ================= client trust (أمانات) ================= */
+const trustBal=cid=>S.trust_tx.filter(x=>x.client_id===cid).reduce((s,x)=>s+(x.kind==='إيداع'?1:-1)*Number(x.amount),0);
+function trustPanel(){const ids=[...new Set(S.trust_tx.map(x=>x.client_id))];const total=ids.reduce((s,c)=>s+trustBal(c),0);
+ return `<section class="panel"><h2>أمانات الموكلين <span class="actions"><button class="btn" style="padding:4px 10px;font-size:13px" onclick="trustOp('إيداع')">+ إيداع</button><button class="btn" style="padding:4px 10px;font-size:13px" onclick="trustOp('صرف')">− صرف</button></span></h2>
+ <p style="margin:0 0 10px;color:var(--muted);font-size:13px">أموال يودعها الموكل لرسوم ومصروفات قضيته، منفصلة عن أتعاب المكتب. لا يسمح النظام بالصرف بأكثر من رصيد الموكل.</p>
+ ${ids.length?`<div class="list">${ids.map(c=>`<div class="row"><div class="t"><b>${esc(cl(c).name)}</b><small>${num(S.trust_tx.filter(x=>x.client_id===c).length)} حركة</small></div><b class="num">${sar(trustBal(c))}</b></div>`).join('')}<div class="row"><div class="t"><b>إجمالي الأمانات لدى المكتب</b></div><b class="num" style="color:var(--brand)">${sar(total)}</b></div></div>
+ <details style="margin-top:8px"><summary style="cursor:pointer;color:var(--brand);font-weight:600">آخر الحركات</summary><div class="list">${S.trust_tx.slice(0,10).map(x=>`<div class="row"><div class="t"><b>${esc(x.note)}</b><small>${esc(cl(x.client_id).name)} · ${fd(x.tx_date)}${x.case_id&&cs(x.case_id)?' · قضية '+nid(x.case_id):''}</small></div><b class="num ${x.kind==='إيداع'?'up':'down'}">${x.kind==='إيداع'?'+':'−'}${sar(x.amount)}</b></div>`).join('')}</div></details>`
+ :emptyBox('لا أمانات','سجّل المبالغ التي يودعها الموكلون لدى المكتب لدفع الرسوم والمصروفات.')}</section>`}
+function trustOp(kind){const dep=kind==='إيداع';const list=dep?S.clients:S.clients.filter(c=>trustBal(c.id)>0);
+ if(!list.length){toast(dep?'أضف موكلًا أولًا':'لا يوجد موكل لديه رصيد أمانة',true);return}
+ modal(dep?'إيداع أمانة':'صرف من أمانة',`<label class="fld">الموكل<select id="w_c" required>${opts(list.map(c=>[c.id,c.name+(dep?'':' — الرصيد '+sar(trustBal(c.id)))]))}</select></label>
+ <div class="grid2f"><label class="fld">المبلغ (ر.س)<input id="w_a" type="number" min="1" step="any" required></label><label class="fld">التاريخ<input id="w_d" type="date" value="${TODAY}"></label></div>
+ <label class="fld">البيان<input id="w_n" required placeholder="${dep?'مثال: إيداع لأتعاب الخبير':'مثال: سداد رسوم ترجمة'}"></label><label class="fld">القضية<select id="w_k">${caseOpts()}</select></label>`,
+ async()=>{const c=Number(val('w_c'));await ins('trust_tx',{client_id:c,kind,amount:Number(val('w_a')),note:val('w_n'),tx_date:val('w_d')||TODAY,case_id:nOrNull(val('w_k'))});closeL();await refresh('trust_tx');toast('سُجّلت الحركة، والرصيد الآن '+sar(trustBal(c)))})}
+const _finBase=V.finance;V.finance=()=>_finBase()+`<div class="grid g2">${trustPanel()}${custodyPanel()}</div>`;
+
+/* ================= office display screen ================= */
+let dispTimer=null;
+function displayScreen(){const draw=()=>{const el=document.getElementById('disp');if(!el)return;
+ const ev=S.events.filter(e=>e.event_date>=TODAY&&e.event_date<=addDays(TODAY,1)).sort((a,b)=>(a.event_date+(a.event_time||'')).localeCompare(b.event_date+(b.event_time||'')));
+ el.querySelector('.disp-list').innerHTML=ev.length?ev.map(e=>{const c=e.case_id&&cs(e.case_id);return `<div style="display:grid;grid-template-columns:auto 1fr auto;gap:18px;align-items:center;padding:16px 20px;border-radius:12px;background:rgba(255,255,255,${e.event_date===TODAY?'.08':'.04'})"><b style="font-family:var(--display);font-size:26px;color:#f0d49d;font-variant-numeric:tabular-nums">${esc(e.event_time||'—')}</b><div style="min-width:0"><b style="font-size:19px">${esc(e.title)}</b><small style="display:block;opacity:.7;font-size:14px">${e.event_date===TODAY?'اليوم':'غدًا'}${c?' · '+esc(c.court||'')+' · '+esc(mem(c.lawyer_id).full_name):''}</small></div><span class="pill" style="background:rgba(255,255,255,.12);color:inherit;font-size:14px">${esc(e.kind)}</span></div>`}).join(''):'<p style="opacity:.7;font-size:18px;text-align:center;padding:40px">لا مواعيد اليوم ولا غدًا</p>';
+ el.querySelector('.disp-clock').textContent=new Date().toLocaleTimeString('ar-SA',{hour:'numeric',minute:'2-digit'})};
+ $('#layer').innerHTML=`<div id="disp" class="modal" style="background:var(--ink);color:var(--ink-fg);place-items:stretch;overflow:auto;padding:max(28px,env(safe-area-inset-top,0px)) max(28px,env(safe-area-inset-left,0px))"><div style="display:flex;flex-direction:column;gap:14px;max-width:1200px;margin:0 auto;width:100%">
+ <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap"><div style="display:flex;gap:12px;align-items:center"><div class="seal">و</div><div><b style="font-family:var(--display);font-size:24px">جدول الجلسات والمواعيد</b><small style="display:block;opacity:.6">${esc(S.office.name)} · يتحدث كل ٥ دقائق</small></div></div><div style="display:flex;gap:10px;align-items:center"><b class="disp-clock" style="font-family:var(--display);font-size:28px;color:#f0d49d"></b><button class="btn" onclick="clearInterval(dispTimer);if(document.fullscreenElement)document.exitFullscreen().catch(()=>{});closeL()">إغلاق</button></div></div>
+ <div class="disp-list" style="display:flex;flex-direction:column;gap:10px"></div></div></div>`;
+ draw();clearInterval(dispTimer);dispTimer=setInterval(async()=>{if(!document.getElementById('disp')){clearInterval(dispTimer);return}try{await load('events')}catch(e){}draw()},300000);
+ try{document.documentElement.requestFullscreen&&document.documentElement.requestFullscreen().catch(()=>{})}catch(e){}}
+
+/* ================= WhatsApp ready messages ================= */
+function waNum(p){let d=String(p||'').replace(/\D/g,'');if(d.startsWith('00'))d=d.slice(2);if(d.startsWith('05')&&d.length===10)d='966'+d.slice(1);else if(d.startsWith('5')&&d.length===9)d='966'+d;return d.length>=11?d:null}
+const sig=()=>'\n\n'+S.office.name;
+function waCompose(phone,name,text){const n=waNum(phone);
+ modal('رسالة واتساب',`<p style="margin:0;color:var(--muted)">إلى: <b style="color:var(--fg)">${esc(name||'الموكل')}</b> ${n?`<span dir="ltr">+${esc(n)}</span>`:''}</p>${n?'':`<div class="err">لا يوجد رقم جوال صحيح لهذا الموكل. أضفه من قسم الموكلين، أو اكتب الرقم هنا:</div><label class="fld">رقم الجوال<input id="wa_p" dir="ltr" inputmode="tel" placeholder="05XXXXXXXX" required></label>`}<label class="fld">نص الرسالة (يمكنك تعديله)<textarea id="wa_t" rows="6" required>${esc(text)}</textarea></label><small style="color:var(--muted)">سيفتح واتساب والرسالة جاهزة، وتضغط أنت «إرسال».</small>`,
+ async()=>{const num2=n||waNum(val('wa_p'));if(!num2)throw new Error('رقم الجوال غير صحيح، اكتبه بصيغة 05XXXXXXXX');window.open('https://wa.me/'+num2+'?text='+encodeURIComponent($('#wa_t').value),'_blank','noopener');closeL()},'فتح واتساب')}
+function waEvent(id){const e=S.events.find(x=>x.id===id),c=e.case_id&&cs(e.case_id),k=c?cl(c.client_id):{};
+ waCompose(k.phone,k.name,`السلام عليكم ورحمة الله${k.name?' '+k.name:''}،\nنذكّركم بموعد ${e.kind} «${e.title}» يوم ${fd(e.event_date)}${e.event_time?' الساعة '+e.event_time:''}${c&&c.court?'، في '+c.court:''}.`+sig())}
+function waPayment(id){const p=S.payments.find(x=>x.id===id),k=cl(p.client_id);
+ waCompose(k.phone,k.name,`السلام عليكم ورحمة الله ${k.name||''}،\nنود تذكيركم بدفعة الأتعاب «${p.label}» بمبلغ ${sar(p.amount)}${p.due_date?'، المستحقة بتاريخ '+fd(p.due_date):''}.\nشاكرين تعاونكم.`+sig())}
+function waCase(id){const c=cs(id),k=cl(c.client_id),nx=nextHearing(c);
+ waCompose(k.phone,k.name,`السلام عليكم ورحمة الله ${k.name||''}،\nنفيدكم بمستجدات قضيتكم «${c.title}»: المرحلة الحالية «${STAGES[c.stage]}»${nx?'، والجلسة القادمة يوم '+fd(nx):''}.\nنحن في خدمتكم لأي استفسار.`+sig())}
+const waBtn=(fn,id)=>`<button class="iconx" title="رسالة واتساب" aria-label="رسالة واتساب" style="color:#1f9d55" onclick="event.stopPropagation();${fn}(${id})"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 20.5l1.3-4A8.5 8.5 0 1 1 8 19.3z"/><path d="M9 9.5c.3 1.6 2 3.6 3.9 4.3l1.2-1.2 2 1-.4 1.5c-3 .2-6.6-3-6.8-6l1.4-.5 1 2z"/></svg></button>`;
+function evRow(e){const c=e.case_id&&cs(e.case_id);return `<div class="row ev-click" onclick="editEvent(${e.id})"><span class="time" style="width:auto;min-width:52px">${esc(e.event_time||'—')}</span><div class="t"><b>${esc(e.title)}</b><small>${fd(e.event_date)}${c?' · '+esc(c.court||'')+' · '+esc(mem(c.lawyer_id).full_name):''}</small></div><span class="pill" style="${evStyle(e.kind)}">${esc(e.kind)}</span>${c&&c.client_id&&e.event_date>=TODAY?waBtn('waEvent',e.id):''}</div>`}
+function payRow(p){const st=payState(p);const pc={'مسددة':'p-ok','مستحقة':'p-warn','متأخرة':'p-bad'}[st];
+ return `<div class="row" style="flex-wrap:wrap"><div class="t" style="min-width:180px"><b>${esc(p.label)} — ${sar(p.amount)}</b><small>${esc(cl(p.client_id).name)}${p.case_id&&cs(p.case_id)?' · قضية '+nid(p.case_id):''} · ${p.status==='مسددة'?'سُددت '+fd(p.paid_on):'تستحق '+fd(p.due_date)}</small></div><span class="pill ${pc}">${st}</span>${p.status!=='مسددة'?`<button class="btn" style="padding:4px 10px;font-size:12.5px" onclick="markPaid(${p.id})">تسجيل السداد</button>${waBtn('waPayment',p.id)}`:''}<button class="iconx" aria-label="حذف" onclick="removePayment(${p.id})">✕</button></div>`}
 
 /* ================= install as app ================= */
 let deferredInstall=null;
